@@ -24,7 +24,8 @@
                 <form action="{{ route('verifikasi-pengembalian.update', $data->id) }}" method="POST">
                     @csrf
                     @method('PUT')
-                    @if($data->pengembalianDetail->isEmpty())
+                    <input type="hidden" name="versi" value="{{ $data->versi() }}">
+                    @if($data->persetujuan !== 'Menunggu Verifikasi')
                         @foreach ($data->peminjaman->peminjamanDetail as $detail)
                             <div class="max-w-screen-xl mx-auto mb-4">
                                 <div class="w-full bg-white border border-gray-200 rounded-lg shadow p-3">
@@ -50,6 +51,10 @@
                             <span class="bg-red-100 text-red-800 text-sm font-medium me-2 px-3 py-1 rounded dark:bg-red-900 dark:text-red-300">Peminjam belum mengembalikan barang.</span>
                         </div>
                     @else
+                        @if ($data->peminjaman->jenis_peminjaman === 'Ruangan')
+                            <p class="mb-2 text-sm">Ruangan: {{ $data->peminjaman->ruangan->nama_ruangan ?? '-' }}</p>
+                            <p class="mb-2 text-sm">Catatan peminjam: {{ $data->tindakan_spo_pengguna ?? '-' }}</p>
+                        @endif
                         @foreach ($data->pengembalianDetail as $detail)
                             <div class="max-w-screen-xl mx-auto mb-4">
                                 <div class="w-full bg-white border border-gray-200 rounded-lg shadow p-3">
@@ -106,7 +111,7 @@
                         @endforeach
                     @endif
 
-                    @if($data->pengembalianDetail->isNotEmpty())
+                    @if($data->persetujuan === 'Menunggu Verifikasi')
                         <!-- Tombol Submit -->
                         <button type="submit" class="mt-4 bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">
                             Simpan

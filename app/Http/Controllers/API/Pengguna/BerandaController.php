@@ -31,7 +31,7 @@ class BerandaController extends Controller
 
 
         if (auth()->check()) {
-            $dataKeranjang = Keranjang::where('user_id', auth()->id())
+            $dataKeranjang = Keranjang::milik(auth()->user())
                 ->with('barang')
                 ->get();
 

@@ -26,7 +26,7 @@ class RiwayatController extends Controller
         if ($currentUser) {
             $userID = $currentUser->id;
             $userType = $currentUser->getMorphClass();
-            $dataKeranjang = Keranjang::where('user_id', $userID)
+            $dataKeranjang = Keranjang::milik($currentUser)
                 ->with('barang')
                 ->get();
 
@@ -37,7 +37,7 @@ class RiwayatController extends Controller
             $riwayat = Pengembalian::with([
                  'peminjaman.peminjamanDetail.barang',
                 'user',
-            ])->whereIn('persetujuan', ['Dikembalikan'])->where('user_id', $userID)->orderBy('created_at', 'desc')->get();
+            ])->whereIn('persetujuan', ['Dikembalikan'])->milik($currentUser)->orderBy('created_at', 'desc')->get();
         }
 
         // Kirim data ke view

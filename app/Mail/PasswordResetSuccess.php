@@ -11,12 +11,10 @@ class PasswordResetSuccess extends Mailable
     use Queueable, SerializesModels;
 
     public $mahasiswa;
-    public $defaultPassword;
 
-    public function __construct($mahasiswa, $defaultPassword)
+    public function __construct($mahasiswa)
     {
         $this->mahasiswa = $mahasiswa;
-        $this->defaultPassword = $defaultPassword;
     }
 
     public function build()

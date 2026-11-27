@@ -35,7 +35,7 @@ class PeminjamanController extends Controller
         $ruangLaboratorium = Ruangan::all();
         $dokumenSpo = DokumenSpo::all();
 
-        $dataKeranjang = Keranjang::with('barang')->where('user_id', $userID)->get();
+        $dataKeranjang = Keranjang::milik(auth()->user())->with('barang')->get();
         if ($dataKeranjang->isEmpty()) {
             return back()->with('error', 'Keranjang kosong');
         }
@@ -58,7 +58,7 @@ class PeminjamanController extends Controller
     {
         $userID = auth()->id();
         $userType = auth()->user()->getMorphClass();
-        $dataKeranjang = Keranjang::with('barang')->where('user_id', $userID)->get();
+        $dataKeranjang = Keranjang::milik(auth()->user())->with('barang')->get();
 
         if ($dataKeranjang->isEmpty()) {
             return back()->with('error', 'Keranjang Anda kosong. Silakan tambahkan barang terlebih dahulu.');
@@ -101,7 +101,7 @@ class PeminjamanController extends Controller
                 ]);
             }
 
-            Keranjang::where('user_id', $userID)->delete();
+            Keranjang::milik(auth()->user())->delete();
 
             DB::commit();
             return redirect()->route('informasi-peminjaman.index')->with('success', 'Peminjaman berhasil dibuat.');

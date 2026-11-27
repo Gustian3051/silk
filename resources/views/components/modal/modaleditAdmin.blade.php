@@ -61,7 +61,7 @@
                                 class="block w-full p-2 mt-2 border-gray-300 rounded-lg shadow-sm focus:border-green-500 focus:ring focus:ring-green-500 focus:ring-opacity-50">
                                 @foreach ($role as $role)
                                     <option value="{{ $role->id }}"
-                                        {{ $role->nama_role == $data->role ? 'selected' : '' }}>
+                                        {{ $role->id == $data->role_id ? 'selected' : '' }}>
                                         {{ $role->nama_role }}
                                     </option>
                                 @endforeach

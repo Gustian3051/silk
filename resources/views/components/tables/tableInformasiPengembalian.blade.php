@@ -66,10 +66,10 @@
                                     {{ $data->nama_dosen }}
                                 </td>
                                 <td scope="col" class="px-6 py-3">
-                                    {{ $data->matkul->mata_kuliah }}
+                                    {{ $data->matkul->mata_kuliah ?? '-' }}
                                 </td>
                                 <td scope="col" class="px-6 py-3">
-                                    {{ $data->ruangan->nama_ruangan }}
+                                    {{ $data->ruangan->nama_ruangan ?? '-' }}
                                 </td>
                                 <td scope="col" class="px-6 py-3">
                                     {{ $data->waktu_pengembalian ?? '-' }}
@@ -104,7 +104,7 @@
                                 {{ $data->user->nama }}
                             </td>
                             <td scope="col" class="px-6 py-3">
-                                {{ $data->peminjaman->ruangan->nama_ruangan ?? '-' }}
+                                {{ $data->ruangan->nama_ruangan ?? '-' }}
                             </td>
                             <td scope="col" class="px-6 py-3">
                                 {{ $data->waktu_pengembalian ?? '-' }}

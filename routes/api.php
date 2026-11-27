@@ -18,11 +18,12 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::resource('login', LoginController::class)->only('store');
+Route::post('login', [LoginController::class, 'store'])->middleware('throttle:login')->name('api.login.store');
 
-Route::middleware('auth:sanctum')->group(function(){
-    Route::resource('beranda', BerandaController::class);
-    Route::get('{nama_barang}', [DetailController::class, 'index'])->name('detail');
-    Route::prefix('informasi/')->group(function(){});
-    Route::get('informasi-peminjaman', [InformasiController::class, 'index'])->name('informasi.peminjaman');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('beranda', [BerandaController::class, 'index'])->name('api.beranda');
+    Route::get('informasi-peminjaman', [InformasiController::class, 'indexPeminjaman'])->name('api.informasi.peminjaman');
+
+    // harus paling akhir: menangkap semua path yang tersisa
+    Route::get('{nama_barang}', [DetailController::class, 'index'])->name('api.detail');
 });

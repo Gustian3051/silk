@@ -110,6 +110,10 @@ class MahasiswaController extends Controller
 
     public function destroy(Mahasiswa $data_mahasiswa)
     {
+        if ($data_mahasiswa->peminjaman()->exists()) {
+            return redirect()->back()->with('error', 'Data tidak dapat dihapus karena memiliki riwayat peminjaman.');
+        }
+
         $data_mahasiswa->delete();
         return redirect()->back()->with('success', 'Mahasiswa berhasil di hapus!');
     }

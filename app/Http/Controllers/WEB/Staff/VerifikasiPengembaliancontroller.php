@@ -3,10 +3,8 @@
 namespace App\Http\Controllers\WEB\Staff;
 
 use App\Http\Controllers\Controller;
-use App\Models\Barang;
 use App\Models\Peminjaman;
 use App\Models\Pengembalian;
-use App\Models\PengembalianDetail;
 use App\Models\Stock;
 use Exception;
 use Illuminate\Http\Request;
@@ -44,53 +42,54 @@ class VerifikasiPengembaliancontroller extends Controller
 
     public function update(Request $request, $pengembalianId)
     {
-        $pengembalianDetail = PengembalianDetail::where('pengembalian_id', $pengembalianId)->get();
+        $peminjamanId = Pengembalian::findOrFail($pengembalianId)->peminjaman_id;
 
         DB::beginTransaction();
         try {
-            foreach ($pengembalianDetail as $detail) {
-                $barangId = $detail->barang_id;
-                $jumlahKembali = $detail->jumlah_kembali;
-                $kondisi = strtolower($detail->kondisi);
+            // urutan lock sama dengan sisi peminjam: peminjaman dulu, baru pengembalian
+            $peminjaman = Peminjaman::with('peminjamanDetail')->lockForUpdate()->findOrFail($peminjamanId);
+            $pengembalian = Pengembalian::with('pengembalianDetail')->lockForUpdate()->findOrFail($pengembalianId);
 
-                $stok = Stock::where('barang_id', $barangId)->first();
-
-                if (!$stok) {
-                    throw new Exception("Stok untuk barang dengan ID {$barangId} tidak ditemukan.");
-                }
-
-                if ($jumlahKembali > 0) {
-                    $stokBaru = $stok->stock + $jumlahKembali;
-
-                    // Update stok di tabel stock
-                    $stok->update([
-                        'stock' => $stokBaru
-                    ]);
-                }
-
-                if (in_array($kondisi, ['Hilang', 'Rusak'])) {
-                    if ($request->catatan[$barangId] === null) {
-                        throw new Exception('Catatan tidak boleh kosong');
-                    }
-
-                    $pengembalianDetail
-                        ->where('pengembalian_id', $pengembalianId)
-                        ->where('barang_id', $barangId)
-                        ->update([
-                            'catatan' => $request->catatan[$barangId],
-                    ]);
-                }
+            // hanya pengembalian yang sudah diajukan peminjam, dan hanya sekali
+            if ($pengembalian->persetujuan !== 'Menunggu Verifikasi' || $peminjaman->persetujuan !== 'Diserahkan') {
+                throw new Exception('Pengembalian ini tidak sedang menunggu verifikasi.');
             }
 
-            $pengembalian = Pengembalian::where('id', $pengembalianId)->first();
+            if ($request->input('versi') !== $pengembalian->versi()) {
+                throw new Exception('Data pengembalian sudah diubah peminjam. Periksa ulang lalu simpan kembali.');
+            }
 
-            Pengembalian::where('id', $pengembalianId)->update([
-                'persetujuan' => 'Dikembalikan',
-            ]);
+            foreach ($pengembalian->pengembalianDetail as $detail) {
+                if (in_array($detail->kondisi, ['Hilang', 'Rusak'])) {
+                    $catatan = trim((string) $request->input('catatan.' . $detail->id));
 
-            Peminjaman::where('id', $pengembalian->peminjaman_id)->update([
-                'persetujuan' => 'Dikembalikan',
-            ]);
+                    if ($catatan === '') {
+                        throw new Exception('Catatan wajib diisi untuk barang rusak atau hilang.');
+                    }
+
+                    $detail->update(['catatan' => $catatan]);
+                }
+
+                // barang rusak tidak masuk stok; stok hanya bertambah untuk barang yang dulu dipotong
+                $pernahDipotong = $peminjaman->peminjamanDetail
+                    ->where('barang_id', $detail->barang_id)
+                    ->contains('status', 'Diterima');
+
+                if ($detail->kondisi === 'Rusak' || $detail->jumlah_kembali <= 0 || !$pernahDipotong) {
+                    continue;
+                }
+
+                $stok = Stock::where('barang_id', $detail->barang_id)->lockForUpdate()->first();
+
+                if (!$stok) {
+                    throw new Exception("Stok untuk barang dengan ID {$detail->barang_id} tidak ditemukan.");
+                }
+
+                $stok->update(['stock' => (int) $stok->stock + $detail->jumlah_kembali]);
+            }
+
+            $pengembalian->update(['persetujuan' => 'Dikembalikan']);
+            $peminjaman->update(['persetujuan' => 'Dikembalikan']);
 
             DB::commit();
 

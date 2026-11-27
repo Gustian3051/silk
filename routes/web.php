@@ -35,18 +35,22 @@ use Illuminate\Support\Facades\Route;
 Route::resource('/', BerandaController::class);
 
 // ROUTE LOGIN
-Route::resource('login', LoginController::class);
+Route::resource('login', LoginController::class)->only('index');
+Route::post('login', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
+
+// ROUTE LOGOUT (satu route untuk semua jenis pengguna)
+Route::get('logout', [LogoutController::class, 'index'])->middleware('multiGuard:admin,mahasiswa,dosen')->name('logout.index');
 
 // ROUTE FORGOT PASSWORD
-Route::resource('forgot-password', ForgotPasswordController::class);
+Route::resource('forgot-password', ForgotPasswordController::class)->only('index');
+Route::post('forgot-password', [ForgotPasswordController::class, 'store'])->middleware('throttle:password')->name('forgot-password.store');
 
 // ROUTE RESET PASSWORD
 Route::get('reset-password/{token}', [ResetPasswordController::class, 'index'])->name('reset-password.index');
-Route::post('reset-password/{token}', [ResetPasswordController::class, 'store'])->name('reset-password.store');
+Route::post('reset-password/{token}', [ResetPasswordController::class, 'store'])->middleware('throttle:password')->name('reset-password.store');
 
 Route::middleware(['auth:admin'])->group(function () {
     Route::resource('dashboard', DashboardController::class)->only('index');
-    Route::resource('logout', LogoutController::class)->only('index');
     Route::resource('laporan-peminjaman', LaporanPeminjamanController::class);
     Route::get('export-laporan', [LaporanPeminjamanController::class, 'LaporanExport'])->name('laporan-peminjaman.export');
 
@@ -66,7 +70,7 @@ Route::middleware(['auth:admin'])->group(function () {
             Route::get('export-kelas', [KelasController::class, 'exportKelas'])->name('export-kelas');
         });
 
-        Route::resource('data-kelas', KelasController::class);
+        Route::resource('data-kelas', KelasController::class)->parameters(['data-kelas' => 'data_kelas']);
 
         Route::resource('data-mata-kuliah', MataKuliahController::class);
         Route::post('import-mata-kuliah', [MataKuliahController::class, 'importMataKuliah'])->name('import-mata-kuliah');
@@ -114,7 +118,6 @@ Route::resource('riwayat', RiwayatController::class)->only(['index']);
 Route::resource('beranda', BerandaController::class)->only('index');
 
 Route::middleware(['multiGuard:dosen,mahasiswa'])->group(function () {
-    Route::resource('logout', LogoutController::class)->only('index');
     Route::resource('katalog', KatalogController::class)->except(['index', 'show']);
     Route::resource('katalog-ruangan', PenggunaRuanganController::class);
     Route::prefix('informasi/')->group(function () {
@@ -123,7 +126,7 @@ Route::middleware(['multiGuard:dosen,mahasiswa'])->group(function () {
     
     Route::resource('riwayat', RiwayatController::class)->except(['index']);
     Route::resource('edit-profile', EditProfileController::class);
-    Route::resource('edit-password', EditPasswordController::class);
+    Route::resource('edit-password', EditPasswordController::class)->only(['index', 'update']);
     Route::resource('peminjaman', PeminjamanController::class);
 
     Route::post('/detail/store/{barang}', [DetailController::class, 'store'])->name('detail.store');

@@ -27,7 +27,7 @@ class KeranjangController extends Controller
         $matkul = MataKuliah::all();
         $ruangLaboratorium = Ruangan::all();
 
-        $dataKeranjang = Keranjang::with('barang')->where('user_id', $userID)->get();
+        $dataKeranjang = Keranjang::milik(auth()->user())->with('barang')->get();
 
         $barangKosong = $dataKeranjang->isEmpty();
 
@@ -67,7 +67,7 @@ class KeranjangController extends Controller
         $userID = auth()->id();
         $userType = auth()->user()->getMorphClass();
 
-        $dataKeranjang = Keranjang::where('user_id', $userID)
+        $dataKeranjang = Keranjang::milik(auth()->user())
             ->where('barang_id', $request->barang_id)
             ->first();
 
@@ -80,7 +80,7 @@ class KeranjangController extends Controller
                 'user_id' => $userID,
                 'user_type' => $userType,
                 'barang_id' => $request->barang_id,
-                'jumlah' => $request->jumlah,
+                'jumlah_pinjam' => $request->jumlah_pinjam,
                 'tindakan_spo' => $request->tindakan_spo,
             ]);
         }
@@ -118,7 +118,7 @@ class KeranjangController extends Controller
     {
         $dataKeranjang = Keranjang::findOrFail($id);
 
-        if ($dataKeranjang->user_id !== auth()->id()) {
+        if (!$dataKeranjang->dimilikiOleh(auth()->user())) {
             return back()->with('error', 'Keranjang tidak ditemukan');
         }
 

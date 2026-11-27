@@ -5,6 +5,7 @@ namespace App\Http\Controllers\WEB\Pengguna;
 use App\Http\Controllers\Controller;
 use App\Models\AlatBahan;
 use App\Models\Barang;
+use App\Models\Keranjang;
 use Illuminate\Http\Request;
 
 class DetailController extends Controller
@@ -21,7 +22,7 @@ class DetailController extends Controller
         $currentUser = auth()->guard('mahasiswa')->user() ?? auth()->guard('dosen')->user();
 
         if ($currentUser) {
-            $dataKeranjang = Keranjang::where('user_id', $currentUser->id)
+            $dataKeranjang = Keranjang::milik($currentUser)
                 ->with('barang')
                 ->get();
 

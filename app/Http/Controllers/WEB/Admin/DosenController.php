@@ -85,6 +85,10 @@ class DosenController extends Controller
 
     public function destroy(Dosen $data_dosen)
     {
+        if ($data_dosen->peminjaman()->exists()) {
+            return redirect()->back()->with('error', 'Data tidak dapat dihapus karena memiliki riwayat peminjaman.');
+        }
+
         $data_dosen->delete();
 
         return redirect()->back()->with('success', 'Mahasiswa berhasil di hapus!');

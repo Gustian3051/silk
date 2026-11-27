@@ -102,11 +102,11 @@ class BarangController extends Controller
 
     public function destroy(Barang $barang)
     {
+        $barang->delete();
+
         if ($barang->foto && Storage::disk('public')->exists($barang->foto)) {
             Storage::disk('public')->delete($barang->foto);
         }
-
-        $barang->delete();
 
         return redirect()->back()->with('success', 'Barang berhasil dihapus!');
     }

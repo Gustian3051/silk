@@ -37,7 +37,7 @@ class BerandaController extends Controller
         $currentUser = auth()->guard('mahasiswa')->user() ?? auth()->guard('dosen')->user();
 
         if ($currentUser) {
-            $dataKeranjang = Keranjang::where('user_id', $currentUser->id)
+            $dataKeranjang = Keranjang::milik($currentUser)
                 ->with('barang')
                 ->get();
 

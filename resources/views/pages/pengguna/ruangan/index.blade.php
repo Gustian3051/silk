@@ -51,9 +51,19 @@
                             </div>
                             <div class="mt-2 flex items-center justify-between">
                                 <p class="font-normal">{{ $data->nama_ruangan }}</p>
-                                <form action="{{ route('katalog-ruangan.store', $data->id) }}" method="POST">
+                                <form action="{{ route('katalog-ruangan.store') }}" method="POST">
                                     @csrf
                                     <input type="hidden" name="ruangan_id" value="{{ $data->id }}">
+                                    @if (Auth::guard('dosen')->check())
+                                        <label class="block mb-2 text-sm text-gray-700">Tanggal &amp; waktu peminjaman
+                                            <input type="datetime-local" name="tanggal_waktu_peminjaman" required
+                                                class="block w-full mt-1 text-sm border-gray-300 rounded-lg">
+                                        </label>
+                                        <label class="block mb-2 text-sm text-gray-700">Waktu pengembalian
+                                            <input type="time" name="waktu_pengembalian" required
+                                                class="block w-full mt-1 text-sm border-gray-300 rounded-lg">
+                                        </label>
+                                    @endif
                                     <button class="text-m bg-green-500 hover:bg-green-800 rounded px-3 py-1 text-white">
                                         Pinjam
                                     </button>

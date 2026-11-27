@@ -46,7 +46,7 @@ class KatalogController extends Controller
         $currentUser = auth()->guard('mahasiswa')->user() ?? auth()->guard('dosen')->user();
 
         if ($currentUser) {
-            $dataKeranjang = Keranjang::where('user_id', $currentUser->id)
+            $dataKeranjang = Keranjang::milik($currentUser)
                 ->with('barang')
                 ->get();
 
@@ -88,7 +88,7 @@ class KatalogController extends Controller
         $userID = auth()->id();
         $userType = auth()->user()->getMorphClass();
 
-        $dataKeranjang = Keranjang::where('user_id', $userID)
+        $dataKeranjang = Keranjang::milik(auth()->user())
             ->where('barang_id', $request->barang_id)
             ->first();
 
@@ -122,7 +122,7 @@ class KatalogController extends Controller
         $currentUser = auth()->guard('mahasiswa')->user() ?? auth()->guard('dosen')->user();
 
         if ($currentUser) {
-            $dataKeranjang = Keranjang::where('user_id', $currentUser->id)
+            $dataKeranjang = Keranjang::milik($currentUser)
                 ->with('barang')
                 ->get();
 

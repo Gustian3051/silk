@@ -10,51 +10,54 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 
 class ResetPasswordController extends Controller
 {
+    private const BERLAKU_MENIT = 60;
+
     public function index($token)
     {
-        session(['password_reset_token' => $token]);
         return view('pages.auth.reset.reset-password', ['token' => $token]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, string $token)
     {
-
         $request->validate(
             [
-                'email' => 'required|string',
-                'token' => 'required|string',
+                'email' => 'required|email',
+                'password' => 'required|string|min:8|confirmed',
             ],
             [
                 'email.required' => 'Email harus diisi',
                 'email.email' => 'Email harus valid',
+                'password.required' => 'Kata sandi baru harus diisi',
+                'password.min' => 'Kata sandi minimal 8 karakter',
+                'password.confirmed' => 'Konfirmasi kata sandi tidak cocok',
             ]
         );
 
-        $token = session('password_reset_token');
+        $reset = DB::table('password_reset_tokens')
+            ->where('email', $request->email)
+            ->where('token', hash('sha256', $token))
+            ->first();
 
-        $updatePassword = DB::table('password_reset_tokens')
-            ->where([
-                'email' => $request->email,
-                'token' => $token,
-            ])->first();
-
-        if (!$updatePassword) {
-            return back()->withInput()->with('error', 'Invalid token or email!');
+        if (!$reset || Carbon::parse($reset->created_at)->addMinutes(self::BERLAKU_MENIT)->isPast()) {
+            return back()->withInput($request->only('email'))->with('error', 'Link reset tidak valid atau sudah kedaluwarsa.');
         }
 
-        $mahasiswa = Mahasiswa::where('email', $request->email)->first();
+        $mahasiswa = Mahasiswa::where('email', $request->email)->firstOrFail();
 
-        $defaultPassword = '@Poli' . $mahasiswa->nim;
-        $mahasiswa->update(['password' => Hash::make($defaultPassword)]);
+        if ($mahasiswa->isPasswordAwal($request->password)) {
+            return back()->withInput($request->only('email'))->with('error', 'Kata sandi baru tidak boleh sama dengan password awal.');
+        }
 
-        DB::table('password_reset_tokens')->where(['email' => $request->email])->delete();
+        $mahasiswa->update(['password' => Hash::make($request->password)]);
+        $mahasiswa->cabutToken();
 
-        Mail::to($mahasiswa->email)->send(new PasswordResetSuccess($mahasiswa, $defaultPassword));
+        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
 
-        return redirect()->route('login.index')->with('success', 'Password berhasil direset. Silakan login dengan NIM sebagai password.');
+        Mail::to($mahasiswa->email)->send(new PasswordResetSuccess($mahasiswa));
+
+        return redirect()->route('login.index')->with('success', 'Password berhasil direset. Silakan login dengan password baru.');
     }
 }

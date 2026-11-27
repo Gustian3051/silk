@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Peminjaman;
 use App\Models\PeminjamanDetail;
 use App\Models\Pengembalian;
+use App\Models\Stock;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,9 +42,6 @@ class VerifikasiPeminjamanController extends Controller
 
     public function updateStatusBarang(Request $request, string $id)
     {
-        $peminjaman = Peminjaman::with('peminjamanDetail')->findOrFail($id);
-
-
         $request->validate([
             'status' => 'required|array',
             'status.*' => 'in:Diproses,Diterima,Ditolak',
@@ -52,6 +50,12 @@ class VerifikasiPeminjamanController extends Controller
 
         DB::beginTransaction();
         try {
+            $peminjaman = Peminjaman::with('peminjamanDetail')->lockForUpdate()->findOrFail($id);
+
+            if ($peminjaman->persetujuan !== 'Belum Diserahkan') {
+                throw new Exception('Peminjaman sudah diserahkan, status barang tidak bisa diubah.');
+            }
+
             $statuses = $request->input('status', []);
             $alasanPenolakan = $request->input('alasan_penolakan', []);
 
@@ -60,7 +64,6 @@ class VerifikasiPeminjamanController extends Controller
                     $detail->status = $statuses[$detail->id];
 
                     if ($detail->status == 'Ditolak') {
-                        $detail->jumlah_pinjam = 0;
                         $detail->alasan_penolakan = $alasanPenolakan[$detail->id] ?? 'Tidak ada alasan spesifik';
                     } else {
                         $detail->alasan_penolakan = null;
@@ -82,57 +85,53 @@ class VerifikasiPeminjamanController extends Controller
     public function updatePersetujuan(Request $request, $id)
     {
         $request->validate([
-            'persetujuan' => 'required|in:Belum Diserahkan,Diserahkan',
+            'persetujuan' => 'required|in:Belum Diserahkan,Diserahkan,Ditolak',
         ]);
 
         DB::beginTransaction();
         try {
-            $peminjaman = Peminjaman::with([
-                'peminjamanDetail.barang.stock',
-                'matkul',
-                'ruangan',
-                'peminjamanDetail',
-                'dokumenSpo',
-                'user'
-            ])->findOrFail($id);
+            $peminjaman = Peminjaman::with('peminjamanDetail')->lockForUpdate()->findOrFail($id);
 
-            $peminjaman->update([
-                'persetujuan' => $request->persetujuan,
-            ]);
-
-            if ($request->persetujuan == 'Diserahkan') {
-                $pengembalian = Pengembalian::where('peminjaman_id', $peminjaman->id)->first(); // Ambil pengembalian berdasarkan peminjaman_id
-                if (!$pengembalian) {
-                    $pengembalian = Pengembalian::updateOrCreate(
-                        ['peminjaman_id' => $peminjaman->id],
-                        [
-                            'user_id' => $peminjaman->user_id,
-                            'user_type' => $peminjaman->user_type,
-                            'persetujuan' => 'Belum Dikembalikan',
-                            'tindakan_spo_pengguna' => $peminjaman->tindakan_spo_pengguna
-                        ]
-                    );
-                }
+            // hanya satu perpindahan status yang sah: Belum Diserahkan -> Diserahkan
+            if ($peminjaman->persetujuan !== 'Belum Diserahkan') {
+                throw new Exception('Peminjaman ini sudah diproses.');
             }
 
-
-            if ($request->persetujuan == 'Diserahkan') {
-                foreach ($peminjaman->peminjamanDetail as $detail) {
-                    if ($detail->status == 'Diterima') {
-                        $barang = $detail->barang;
-                        $stok = $barang->stock;
-
-                        if ($stok && $stok->stock >= $detail->jumlah_pinjam) {
-                            $stok->stock -= $detail->jumlah_pinjam;
-                            $stok->save();
-                        } else {
-                            if ($stok->stock < $detail->jumlah_pinjam) {
-                                DB::rollBack();
-                                return redirect()->back()->with('error', 'Stok alat bahan tidak cukup.');
-                            }
-                        }
-                    }
+            // booking ruangan ditolak langsung; barang ditolak satu per satu di detail
+            if ($request->persetujuan === 'Ditolak') {
+                if ($peminjaman->jenis_peminjaman !== 'Ruangan') {
+                    throw new Exception('Tolak barang melalui detail peminjaman.');
                 }
+
+                $peminjaman->update(['persetujuan' => 'Ditolak']);
+                DB::commit();
+
+                return redirect()->back()->with('success', 'Peminjaman ruangan ditolak.');
+            }
+
+            $details = $peminjaman->peminjamanDetail;
+
+            if ($request->persetujuan === 'Diserahkan' && $peminjaman->jenis_peminjaman === 'Barang'
+                && $details->isNotEmpty() && $details->every(fn ($d) => $d->status === 'Ditolak')) {
+                $peminjaman->update(['persetujuan' => 'Ditolak']);
+                DB::commit();
+
+                return redirect()->back()->with('success', 'Semua barang ditolak, peminjaman ditutup.');
+            }
+
+            if ($request->persetujuan === 'Diserahkan') {
+                $this->potongStok($peminjaman);
+
+                $peminjaman->update(['persetujuan' => 'Diserahkan']);
+
+                Pengembalian::firstOrCreate(
+                    ['peminjaman_id' => $peminjaman->id],
+                    [
+                        'user_id' => $peminjaman->user_id,
+                        'user_type' => $peminjaman->user_type,
+                        'persetujuan' => 'Belum Dikembalikan',
+                    ]
+                );
             }
 
             DB::commit();
@@ -140,6 +139,35 @@ class VerifikasiPeminjamanController extends Controller
         } catch (\Throwable $e) {
             DB::rollBack();
             return redirect()->back()->with('error', 'Terjadi kesalahan : ' . $e->getMessage());
+        }
+    }
+
+    private function potongStok(Peminjaman $peminjaman): void
+    {
+        if ($peminjaman->jenis_peminjaman !== 'Barang') {
+            return;
+        }
+
+        $details = $peminjaman->peminjamanDetail;
+
+        if ($details->contains('status', 'Diproses')) {
+            throw new Exception('Terima atau tolak semua barang terlebih dahulu.');
+        }
+
+        $diterima = $details->where('status', 'Diterima');
+
+        if ($diterima->isEmpty()) {
+            throw new Exception('Tidak ada barang yang diterima untuk diserahkan.');
+        }
+
+        foreach ($diterima as $detail) {
+            $stok = Stock::where('barang_id', $detail->barang_id)->lockForUpdate()->first();
+
+            if (!$stok || (int) $stok->stock < $detail->jumlah_pinjam) {
+                throw new Exception('Stok alat bahan tidak cukup.');
+            }
+
+            $stok->update(['stock' => (int) $stok->stock - $detail->jumlah_pinjam]);
         }
     }
 }

@@ -97,11 +97,11 @@
                     <div class="w-full bg-white border border-gray-200 rounded-lg shadow p-3">
                         <div class="flex justify-between">
                             <div class="flex items-center gap-2">
-                                <img src="{{ \Illuminate\Support\Str::startsWith($detail->foto, ['http://', 'https://']) ? $detail->foto : ($detail->foto ? asset('storage/' . $detail->foto) : asset('image/barang.png')) }}" class="w-12"
+                                <img src="{{ \Illuminate\Support\Str::startsWith($data->ruangan?->foto, ['http://', 'https://']) ? $data->ruangan->foto : ($data->ruangan?->foto ? asset('storage/' . $data->ruangan->foto) : asset('image/barang.png')) }}" class="w-12"
                                     alt="Gambar">
                                 <div>
                                     <p class="text-sm font-semibold ms-4">
-                                        {{ $detail->peminjaman->ruangan->nama_ruangan ?? '-'}}
+                                        {{ $data->ruangan->nama_ruangan ?? '-' }}
                                     </p>
                                 </div>
                             </div>
@@ -111,13 +111,15 @@
                                 Anggota Kelompok
                             </label>
                             <textarea id="anggota_kelompok" rows="2" readonly
-                                class="block  p-2.5 w-full text-sm text-gray-900 bg-gray-50 rounded-lg border border-gray-300 focus:ring-green-500 focus:border-green-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">{{ $detail->peminjaman->anggota_kelompok ?? 'Tidak ada anggota kelompok' }}</textarea>
+                                class="block  p-2.5 w-full text-sm text-gray-900 bg-gray-50 rounded-lg border border-gray-300 focus:ring-green-500 focus:border-green-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">{{ $data->anggota_kelompok ?? 'Tidak ada anggota kelompok' }}</textarea>
                         </div>
                     </div>
                     <!-- Tombol Submit -->
+                    @if ($data->peminjamanDetail->isNotEmpty())
                     <button type="submit" class="mt-4 bg-green-500 text-white px-4 py-2 rounded hover:bg-green-900">
                         Simpan Status Peminjaman
                     </button>
+                    @endif
                 </form>
                 <script>
                     function toggleAlasan(id) {

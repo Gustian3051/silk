@@ -86,6 +86,9 @@
                                                 {{ old('persetujuan', $data->persetujuan) == 'Diserahkan' ? 'selected' : '' }}>
                                                 Diserahkan
                                             </option>
+                                            @if ($data->jenis_peminjaman === 'Ruangan')
+                                                <option value="Ditolak">Ditolak</option>
+                                            @endif
                                         </select>
                                     </div>
                                     <div>

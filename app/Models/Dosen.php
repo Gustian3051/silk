@@ -22,10 +22,22 @@ class Dosen extends Model
         'foto',
     ];
 
+    /** Password bawaan (tambah manual atau impor) yang wajib diganti setelah login. */
+    public function isPasswordAwal(string $password): bool
+    {
+        // '@Poli...' berasal dari impor; tetap terdeteksi bila username diubah
+        return $password === 'polindra' || str_starts_with($password, '@Poli');
+    }
+
     // public function dosen()
     // {
     //     return $this->hasMany(Peminjaman::class, 'dosen_id');
     // }
+
+    /** Dosen belum memakai token API. */
+    public function cabutToken(): void
+    {
+    }
 
     public function keranjang()
     {

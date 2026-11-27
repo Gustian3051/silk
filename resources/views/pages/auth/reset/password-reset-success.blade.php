@@ -3,10 +3,8 @@
 
     Halo {{ $mahasiswa->nama }},
 
-    Anda berhasil melakukan reset password pada user account anda. Berikut ini adalah password baru anda :
+    Password akun Anda ({{ $mahasiswa->nim }}) berhasil diubah. Jika bukan Anda yang melakukannya, segera hubungi admin laboratorium.
 
-    Username: {{ $mahasiswa->nim }}
-    Password: {{ $defaultPassword }}
 
     Terima kasih,
     {{ config('app.name') }}

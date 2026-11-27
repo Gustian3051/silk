@@ -3,12 +3,9 @@
 namespace App\Http\Controllers\WEB\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Mail\PasswordResetSuccess;
-use App\Models\Mahasiswa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -31,8 +28,9 @@ class ForgotPasswordController extends Controller
         DB::table('password_reset_tokens')->where('email', $request->email)->delete();
         DB::table('password_reset_tokens')->insert([
             'email' => $request->email,
-            'token' => $token,
-            'created_at' => carbon::now()
+            // hanya hash yang disimpan; token asli hanya ada di email
+            'token' => hash('sha256', $token),
+            'created_at' => Carbon::now()
         ]);
 
         Mail::send('pages.auth.email.index', ['token' => $token], function ($message) use ($request) {

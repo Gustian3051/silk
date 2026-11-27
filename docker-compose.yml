@@ -1,0 +1,52 @@
+# Untuk menjalankan di komputer lokal. Nilai ${...} dibaca dari file .env.
+#   docker compose up -d --build
+#   aplikasi : http://localhost:8000
+#   email    : http://localhost:8025
+name: silk
+
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:80"
+    environment:
+      DB_SEED: ${DB_SEED:-false}
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - uploads:/var/www/html/storage/app/public
+      - dokumen_spo:/var/www/html/public/dokumen-spo
+      - foto_mahasiswa:/var/www/html/public/foto_mahasiswa
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: Asia/Jakarta
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql-init.sh:/docker-entrypoint-initdb.d/silk-test.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  uploads:
+  dokumen_spo:
+  foto_mahasiswa:

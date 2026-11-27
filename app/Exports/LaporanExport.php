@@ -21,9 +21,9 @@ class LaporanExport implements FromCollection, WithHeadings, ShouldAutoSize
             ->map(function ($data) {
                 return [
                     'No' => $data->id,
-                    'Nama' => $data->user->nama ?? $data->user->nama,
+                    'Nama' => $data->user->nama ?? '-',
                     'Kelas' => $data->user->kelas->nama_kelas ?? '-',
-                    'Mata Kuliah' => $data->peminjaman->matkul->mata_kuliah,
+                    'Mata Kuliah' => $data->peminjaman->matkul->mata_kuliah ?? '-',
                     'Dosen Pengampu' => $data->peminjaman->nama_dosen,
                     'TanggalPeminjaman dan Pengembalian' => $data->peminjaman->tanggal_waktu_peminjaman . 'dan' . $data->peminjaman->waktu_pengembalian,
                     'Nama Barang' => $data->pengembalianDetail->pluck('barang.nama_barang')->implode(', '),

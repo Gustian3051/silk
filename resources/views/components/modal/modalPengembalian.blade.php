@@ -20,7 +20,7 @@
             <div class="p-4 md:p-5 space-y-4">
                 <form action="{{ route('pengembalian.proses', $data->id) }}" method="POST">
                     @csrf
-                    @foreach ($data->peminjamanDetail as $detail)
+                    @foreach ($data->peminjamanDetail->where('status', '!=', 'Ditolak') as $detail)
                         <div class="max-w-screen-xl mx-auto">
                             <div class="w-full bg-white border border-gray-200 rounded-lg shadow p-3">
                                 <div class="flex justify-between">
@@ -52,7 +52,7 @@
                                     </label>
                                     <input type="number" id="jumlah_kembali_{{ $detail->id }}"
                                         name="jumlah_kembali[{{ $detail->id }}]" min="0"
-                                        max="{{ $detail->jumlah }}" placeholder="Masukkan jumlah barang kembali"
+                                        max="{{ $detail->jumlah_pinjam }}" required placeholder="Masukkan jumlah barang kembali"
                                         class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5" />
                                 </div>
                                 <div class="mb-4">

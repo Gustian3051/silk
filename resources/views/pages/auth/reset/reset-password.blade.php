@@ -57,6 +57,17 @@
 
 <body>
 
+    @if (session('error'))
+        <script>
+            Swal.fire({
+                title: "Gagal",
+                text: "{{ session('error') }}",
+                icon: "error",
+                confirmButtonColor: "#3085d6",
+            });
+        </script>
+    @endif
+
     @if (session('success'))
         <script>
             Swal.fire({
@@ -79,7 +90,6 @@
             <form action="{{ route('reset-password.store', $token) }}" method="POST" class="space-y-4">
                 @csrf
 
-                <input type="text" name="token" hidden value="{{ $token }}">
 
                 <!-- Email -->
                 <div>
@@ -89,6 +99,23 @@
                         placeholder="Email">
                     @error('email')
                         <p class="text-sm text-red-500 mt-2">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="mb-4">
+                    <label for="password" class="block mb-2 text-sm font-medium text-gray-600">Kata Sandi Baru</label>
+                    <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password"
+                        class="w-full p-2 border border-gray-300 rounded-lg">
+                    @error('password')
+                        <p class="text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="mb-4">
+                    <label for="password_confirmation" class="block mb-2 text-sm font-medium text-gray-600">Konfirmasi Kata Sandi Baru</label>
+                    <input type="password" id="password_confirmation" name="password_confirmation" required minlength="8" autocomplete="new-password"
+                        class="w-full p-2 border border-gray-300 rounded-lg">
+                    @error('password_confirmation')
+                        <p class="text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 

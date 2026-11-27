@@ -12,6 +12,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class InformasiController extends Controller
 {
@@ -29,7 +30,7 @@ class InformasiController extends Controller
             $userID = $currentUser->id;
             $userType = $currentUser->getMorphClass();
 
-            $dataKeranjang = Keranjang::where('user_id', $userID)
+            $dataKeranjang = Keranjang::milik($currentUser)
                 ->with('barang')
                 ->get();
 
@@ -37,14 +38,14 @@ class InformasiController extends Controller
             $notifikasiKeranjang = $dataKeranjang->sum('barang_id');
 
             // Ambil data peminjaman terkait user yang login
-            $peminjaman = Peminjaman::where('persetujuan', 'Belum Diserahkan')->with([
+            $peminjaman = Peminjaman::whereIn('persetujuan', ['Belum Diserahkan', 'Ditolak'])->with([
                 'matkul',
                 'ruangan',
                 'peminjamanDetail.barang',
                 'user',
                 'dokumenSpo'
             ])
-                ->where('user_id', $userID)
+                ->milik($currentUser)
                 ->orderBy('created_at', 'desc')
                 ->get();
         }
@@ -75,7 +76,7 @@ class InformasiController extends Controller
            $userID = $currentUser->id;
            $userType = $currentUser->getMorphClass();
 
-           $dataKeranjang = Keranjang::where('user_id', $userID)
+           $dataKeranjang = Keranjang::milik($currentUser)
                ->with('barang')
                ->get();
 
@@ -88,7 +89,7 @@ class InformasiController extends Controller
                'ruangan',
                'peminjamanDetail.barang',
                'user',
-           ])->whereIn('persetujuan', ['Diserahkan', 'Menunggu Verifikasi'])->where('user_id', $userID)->orderBy('created_at', 'desc')->get();
+           ])->whereIn('persetujuan', ['Diserahkan', 'Menunggu Verifikasi'])->milik($currentUser)->orderBy('created_at', 'desc')->get();
        }
 
            // Kirim data ke view
@@ -103,44 +104,48 @@ class InformasiController extends Controller
 
     public function prosesPengembalian(Request $request, $peminjamanId)
     {
-        $request->validate([
-            'jumlah_kembali' => 'required|array',
-            'jumlah_kembali.*' => 'required|integer',
-            'kondisi' => 'required|array',
-            'kondisi.*' => 'required|in:Dikembalikan,Hilang,Rusak,Habis',
-            'tindakan_spo_pengguna' => 'required|string',
-        ]);
+        $user = auth()->user();
+        $peminjaman = Peminjaman::with('peminjamanDetail')->findOrFail($peminjamanId);
 
-        $userID = auth()->id();
-        $userType = auth()->user()->getMorphClass();
-        $peminjaman = Peminjaman::with('peminjamanDetail.barang')->findOrFail($peminjamanId);
-
-        if ($peminjaman->user_id !== auth()->id()) {
+        if (!$peminjaman->dimilikiOleh($user)) {
             return redirect()->back()->with('error', 'Anda tidak memiliki izin untuk mengembalikan peminjaman ini.');
+        }
+
+        // barang yang ditolak tidak pernah diserahkan; peminjaman ruangan tidak punya barang
+        $details = $peminjaman->peminjamanDetail->where('status', '!=', 'Ditolak');
+
+        $rules = ['tindakan_spo_pengguna' => 'required|string'];
+        foreach ($details as $detail) {
+            $rules["jumlah_kembali.{$detail->id}"] = 'required|integer|min:0|max:' . $detail->jumlah_pinjam;
+            $rules["kondisi.{$detail->id}"] = 'required|in:Dikembalikan,Hilang,Rusak,Habis';
+        }
+
+        $validator = Validator::make($request->all(), $rules);
+        if ($validator->fails()) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Data pengembalian tidak lengkap, atau jumlah kembali di luar jumlah yang dipinjam.');
         }
 
         DB::beginTransaction();
         try {
-            $pengembalian = Pengembalian::updateOrcreate(
+            $status = Peminjaman::whereKey($peminjaman->id)->lockForUpdate()->value('persetujuan');
+            $pengembalian = Pengembalian::where('peminjaman_id', $peminjaman->id)->first();
+
+            if ($status !== 'Diserahkan' || $pengembalian?->persetujuan === 'Dikembalikan') {
+                throw new Exception('Peminjaman ini tidak sedang menunggu pengembalian.');
+            }
+
+            $pengembalian = Pengembalian::updateOrCreate(
+                ['peminjaman_id' => $peminjaman->id],
                 [
-                    'peminjaman_id' => $peminjamanId,
-                    'user_id' => $userID,
-                    'user_type' => $userType,
-                ],
-                [
+                    'user_id' => $user->getKey(),
+                    'user_type' => $user->getMorphClass(),
                     'persetujuan' => 'Menunggu Verifikasi',
                     'tindakan_spo_pengguna' => $request->tindakan_spo_pengguna,
                 ]
             );
 
-            foreach ($peminjaman->peminjamanDetail as $detail) {
-                $jumlahKembali = $request->input('jumlah_kembali.' . $detail->id, 0);
-                $kondisi = $request->input('kondisi.' . $detail->id);
-
-                if ($jumlahKembali > $detail->jumlah_pinjam) {
-                    return redirect()->back()->with('error', 'Jumlah kembali melebihi batas peminjaman.');
-                }
-
+            foreach ($details as $detail) {
                 PengembalianDetail::updateOrCreate(
                     [
                         'pengembalian_id' => $pengembalian->id,
@@ -148,15 +153,11 @@ class InformasiController extends Controller
                     ],
                     [
                         'jumlah_pinjam' => $detail->jumlah_pinjam,
-                        'jumlah_kembali' => $jumlahKembali,
-                        'kondisi' => $kondisi,
+                        'jumlah_kembali' => $request->input('jumlah_kembali.' . $detail->id),
+                        'kondisi' => $request->input('kondisi.' . $detail->id),
                     ]
                 );
             }
-
-            $pengembalian->update([
-                'persetujuan' => 'Menunggu Verifikasi',
-            ]);
 
             DB::commit();
             return redirect()->back()->with('success', 'Pengembalian berhasil diserahkan.');

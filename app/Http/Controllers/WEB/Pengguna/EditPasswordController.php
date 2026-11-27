@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\WEB\Pengguna;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\KeluarSaatPasswordBerubah;
+use App\Http\Middleware\WajibGantiPassword;
 use App\Models\Keranjang;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,92 +17,51 @@ class EditPasswordController extends Controller
      */
     public function index()
     {
-        $dataKeranjang = [
-            'alat_bahan_id' => 0
-        ];
-
-        if (auth()->check()) {
-            $dataKeranjang = Keranjang::where('user_id', auth()->id())
-                ->with('alatBahan')
-                ->get();
-
-            // Hitung jumlah total item di keranjang
-            $notifikasiKeranjang = $dataKeranjang->sum('alat_bahan_id');
-        }
+        $dataKeranjang = Keranjang::milik(Auth::user())->with('barang')->get();
 
         return view('pages.pengguna.profile.edit-password-pengguna', [
             'dataKeranjang' => $dataKeranjang,
-            'notifikasiKeranjang' => $notifikasiKeranjang
+            'notifikasiKeranjang' => $dataKeranjang->sum('barang_id')
         ]);
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $user)
+    public function update(Request $request, string $id)
     {
-        if (Auth::guard('dosen')->check()) {
-            $user = Auth::guard('dosen')->user();
-            $request->validate([
-                'password' => 'required|string',
-                'konfirmasi_password' => 'required|string',
-            ]);
+        // selalu akun yang sedang login, bukan id dari URL
+        $guard = Auth::guard('dosen')->check() ? 'dosen' : 'mahasiswa';
+        $user = Auth::guard($guard)->user();
 
-            $user->password = Hash::make($request->password);
-            $user->save();
-        } elseif (Auth::guard('mahasiswa')->check()) {
-            $user = Auth::guard('mahasiswa')->user();
-            $request->validate([
-                'password' => 'required|string',
-                'konfirmasi_password' => 'required|string',
-            ]);
+        $request->validate([
+            'password_lama' => 'required|current_password:' . $guard,
+            'password' => ['required', 'string', 'min:8', 'different:password_lama', function ($attribute, $value, $fail) use ($user) {
+                if ($user->isPasswordAwal($value)) {
+                    $fail('Kata sandi baru tidak boleh sama dengan password awal.');
+                }
+            }],
+            'konfirmasi_password' => 'required|same:password',
+        ], [
+            'password_lama.required' => 'Kata sandi lama harus diisi',
+            'password_lama.current_password' => 'Kata sandi lama salah',
+            'password.required' => 'Kata sandi baru harus diisi',
+            'password.min' => 'Kata sandi minimal 8 karakter',
+            'password.different' => 'Kata sandi baru harus berbeda dari yang lama',
+            'konfirmasi_password.required' => 'Konfirmasi kata sandi harus diisi',
+            'konfirmasi_password.same' => 'Konfirmasi kata sandi tidak cocok',
+        ]);
 
-            $user->password = Hash::make($request->password);
-            $user->save();
-        } else {
-            abort(404, 'User not found');
-        }
+        $user->password = Hash::make($request->password);
+        $user->save();
+        $user->cabutToken();
 
-        return redirect()->back()->with('success', 'Kata sandi berhasil diperbarui!');
-    }
+        // session ini tetap login; session lain akan dikeluarkan
+        $request->session()->regenerate();
+        KeluarSaatPasswordBerubah::catat($guard, $user);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        $request->session()->forget(WajibGantiPassword::SESI);
+
+        return redirect()->route('edit-password.index')->with('success', 'Kata sandi berhasil diperbarui!');
     }
 }

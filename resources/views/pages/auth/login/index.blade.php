@@ -52,6 +52,18 @@
             filter: blur(3px);
             z-index: -1;
         }
+
+        /* Kode verifikasi: kotak kode dan isian selebar kolom lain */
+        .captcha-row { display: flex; gap: 0.5rem; }
+        .captcha-code {
+            flex: 0 0 9rem;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 0.5rem; border: 1px dashed #0e9f6e; background: #f3faf7; color: #03543f;
+            font: 700 1.125rem/1 Consolas, "Courier New", monospace; letter-spacing: 0.25em; padding-left: 0.25em;
+            user-select: none;
+        }
+        .captcha-input { flex: 1 1 0; min-width: 0; text-transform: uppercase; }
+        .captcha-input::placeholder { text-transform: none; }
     </style>
 </head>
 
@@ -100,18 +112,12 @@
                 <div>
                     {{-- CAPTCHA --}}
                     <label for="captcha" class="block mb-2 text-sm font-medium text-gray-600">Kode Verifikasi</label>
-                    <div class="flex gap-2 items-center">
-                        <div>
-                            <div
-                                class="px-4 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent">
-                                {{ $captcha }}
-                            </div>
-                        </div>
-                        <div>
-                            <input type="text" id="captcha" name="captcha"
-                                class="w-full px-5 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                placeholder="Masukkan kode verifikasi">
-                        </div>
+                    <div class="captcha-row">
+                        <div class="captcha-code" aria-label="Kode: {{ implode(' ', str_split($captcha)) }}">{{ $captcha }}</div>
+                        <input type="text" id="captcha" name="captcha" required maxlength="6" autocomplete="off"
+                            autocapitalize="characters" spellcheck="false"
+                            class="captcha-input px-4 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                            placeholder="Ketik kode di samping">
                     </div>
                     @error('captcha')
                         <p class="text-sm text-red-500 mt-2">{{ $message }}</p>

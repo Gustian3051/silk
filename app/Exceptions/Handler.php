@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -35,6 +36,8 @@ class Handler extends ExceptionHandler
         'current_password',
         'password',
         'password_confirmation',
+        'password_lama',
+        'konfirmasi_password',
     ];
 
     /**
@@ -49,6 +52,11 @@ class Handler extends ExceptionHandler
 
     public function render($request, Throwable $exception)
     {
+        // 1451: baris masih dirujuk data lain (foreign key restrict)
+        if ($exception instanceof QueryException && ($exception->errorInfo[1] ?? null) === 1451 && !$request->expectsJson()) {
+            return back()->with('error', 'Data tidak dapat dihapus karena masih digunakan oleh data lain.');
+        }
+
         if ($exception instanceof HttpException) {
             if ($exception->getStatusCode() == 403) {
                 return response()->view('pages.errors.403', [], 403);

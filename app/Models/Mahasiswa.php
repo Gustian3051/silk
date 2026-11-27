@@ -31,6 +31,18 @@ class Mahasiswa extends Model
         'password' => 'hashed',
     ];
 
+    /** Password bawaan yang wajib diganti setelah login. */
+    public function isPasswordAwal(string $password): bool
+    {
+        // seluruh pola '@Poli...' dianggap awal, supaya tetap terdeteksi bila NIM diubah
+        return str_starts_with($password, '@Poli');
+    }
+
+    public function cabutToken(): void
+    {
+        $this->tokens()->delete();
+    }
+
     protected static function booted()
     {
         static::creating(function ($mahasiswa) {

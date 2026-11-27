@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\WEB\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\KeluarSaatPasswordBerubah;
+use Illuminate\Support\Facades\Auth;
 use App\Models\Admin;
 use App\Models\Peminjaman;
 use App\Models\Pengembalian;
@@ -78,7 +80,7 @@ class AdminController extends Controller
             'nama' => 'required',
             'nip' => 'required',
             'username' => 'required',
-            'password' => 'required|string',
+            'password' => 'nullable|string',
             'role_id' => 'required|exists:roles,id',
         ]);
 
@@ -92,10 +94,12 @@ class AdminController extends Controller
             $adminstaff->password = Hash::make($request->password);
         }
 
+        $adminstaff->role_id = $request->role_id;
         $adminstaff->save();
 
-        $role = Role::findOrFail($request->role_id);
-        $adminstaff->role()->associate($role);
+        if (Auth::guard('admin')->id() === $adminstaff->id) {
+            KeluarSaatPasswordBerubah::catat('admin', $adminstaff);
+        }
 
         return redirect()->back()->with('success', 'Pengguna berhasil di diperbarui!');
     }

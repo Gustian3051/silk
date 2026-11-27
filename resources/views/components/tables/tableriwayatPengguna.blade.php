@@ -47,10 +47,10 @@
                                 {{ $data->peminjaman->nama_dosen }}
                             </td>
                             <td class="px-6 py-3">
-                                {{ $data->peminjaman->matkul->mata_kuliah }}
+                                {{ $data->peminjaman->matkul->mata_kuliah ?? '-' }}
                             </td>
                             <td class="px-6 py-3">
-                                {{ $data->peminjaman->ruangan->nama_ruangan }}
+                                {{ $data->peminjaman->ruangan->nama_ruangan ?? '-' }}
                             </td>
                             <td class="px-6 py-3">
                                 <span

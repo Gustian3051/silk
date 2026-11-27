@@ -8,10 +8,15 @@ use Illuminate\Support\Facades\Auth;
 
 class LogoutController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        Auth::logout();
-        session()->flush();
+        foreach (['admin', 'mahasiswa', 'dosen'] as $guard) {
+            Auth::guard($guard)->logout();
+        }
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('login.index');
     }
 }

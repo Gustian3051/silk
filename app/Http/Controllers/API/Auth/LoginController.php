@@ -24,6 +24,11 @@ class LoginController extends Controller
 
         if (Auth::guard('mahasiswa')->attempt(['nim' => $credentials['identifier'], 'password' => $credentials['password']])) {
             $user = Auth::guard('mahasiswa')->user();
+
+            if ($user->isPasswordAwal($credentials['password'])) {
+                return response()->json(['error' => 'Ganti password awal Anda melalui web sebelum memakai aplikasi.'], 403);
+            }
+
             $token = $user->createToken('auth_token')->plainTextToken;
 
             return response()->json([
